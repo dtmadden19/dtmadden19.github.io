@@ -1,0 +1,28 @@
+name: workout_tracker
+description: A local-only workout tracker app with dark mode aesthetic.
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.0.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  
+  cupertino_icons: ^1.0.8
+  drift: ^2.30.0
+  path_provider: ^2.1.1
+  path: ^1.8.3
+  fl_chart: ^0.66.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+  drift_dev: ^2.30.0
+  build_runner: ^2.4.7
+
+flutter:
+  uses-material-design: true
