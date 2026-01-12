@@ -361,49 +361,42 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          // Workout Name Card
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Card(
+      body: _sets.isEmpty
+          ? SingleChildScrollView(
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
-                child: TextField(
-                  controller: _workoutNameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Workout Name',
-                    border: OutlineInputBorder(),
-                  ),
-                  onSubmitted: (_) => _updateWorkoutName(),
-                ),
-              ),
-            ),
-          ),
-
-          // Add Exercise Button
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: (_isLoading || _currentWorkout == null) ? null : _selectExercise,
-                icon: const Icon(Icons.add),
-                label: const Text('Add Exercise'),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 24),
-
-          // Sets List
-          Expanded(
-            child: _sets.isEmpty
-                ? Center(
-                    child: Column(
+                child: Column(
+                  children: [
+                    // Workout Name Card
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: TextField(
+                          controller: _workoutNameController,
+                          decoration: const InputDecoration(
+                            labelText: 'Workout Name',
+                            border: OutlineInputBorder(),
+                          ),
+                          onSubmitted: (_) => _updateWorkoutName(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    // Add Exercise Button
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: (_isLoading || _currentWorkout == null) ? null : _selectExercise,
+                        icon: const Icon(Icons.add),
+                        label: const Text('Add Exercise'),
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 48),
+                    // Empty State
+                    Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
@@ -429,30 +422,85 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
                         ),
                       ],
                     ),
-                  )
-                : FutureBuilder<List<Exercise>>(
-                    future: _db.getAllExercises(),
-                    builder: (context, snapshot) {
-                      if (!snapshot.hasData) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
+                    const SizedBox(height: 48),
+                    // Complete Workout Button
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: _finishWorkout,
+                        icon: const Icon(Icons.check, size: 24),
+                        label: const Text(
+                          'Complete Workout',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : FutureBuilder<List<Exercise>>(
+              future: _db.getAllExercises(),
+              builder: (context, snapshot) {
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
 
-                      final exercises = snapshot.data!;
-                      final groupedSets = <int, List<WorkoutSet>>{};
-                      
-                      for (final set in _sets) {
-                        groupedSets.putIfAbsent(set.exerciseId, () => []).add(set);
-                      }
+                final exercises = snapshot.data!;
+                final groupedSets = <int, List<WorkoutSet>>{};
+                
+                for (final set in _sets) {
+                  groupedSets.putIfAbsent(set.exerciseId, () => []).add(set);
+                }
 
-                      return ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: groupedSets.length,
-                        itemBuilder: (context, index) {
-                          final exerciseId = groupedSets.keys.elementAt(index);
+                return SingleChildScrollView(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Workout Name Card
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16.0),
+                            child: TextField(
+                              controller: _workoutNameController,
+                              decoration: const InputDecoration(
+                                labelText: 'Workout Name',
+                                border: OutlineInputBorder(),
+                              ),
+                              onSubmitted: (_) => _updateWorkoutName(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        // Add Exercise Button
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            onPressed: (_isLoading || _currentWorkout == null) ? null : _selectExercise,
+                            icon: const Icon(Icons.add),
+                            label: const Text('Add Exercise'),
+                            style: ElevatedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        // Sets List
+                        ...groupedSets.keys.map((exerciseId) {
                           final exerciseSets = groupedSets[exerciseId]!..sort((a, b) => a.setNumber.compareTo(b.setNumber));
                           final exerciseMatches = exercises.where((e) => e.id == exerciseId);
                           if (exerciseMatches.isEmpty) {
-                            // Exercise not found in list, skip this item
                             return const SizedBox.shrink();
                           }
                           final exercise = exerciseMatches.first;
@@ -591,37 +639,36 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
                               ),
                             ),
                           );
-                        },
-                      );
-                    },
+                        }),
+                        const SizedBox(height: 24),
+                        // Complete Workout Button at Bottom
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            onPressed: _finishWorkout,
+                            icon: const Icon(Icons.check, size: 24),
+                            label: const Text(
+                              'Complete Workout',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                    ),
                   ),
-          ),
-          // Complete Workout Button at Bottom
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _finishWorkout,
-                icon: const Icon(Icons.check, size: 24),
-                label: const Text(
-                  'Complete Workout',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
+                );
+              },
             ),
-          ),
-        ],
-      ),
     );
   }
 }
