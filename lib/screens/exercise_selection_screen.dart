@@ -17,6 +17,7 @@ class _ExerciseSelectionScreenState extends State<ExerciseSelectionScreen> {
   List<Exercise> _filteredExercises = [];
   bool _isLoading = true;
   final TextEditingController _searchController = TextEditingController();
+  String? _selectedMuscleGroup;
 
   @override
   void initState() {
@@ -47,16 +48,35 @@ class _ExerciseSelectionScreenState extends State<ExerciseSelectionScreen> {
   void _filterExercises() {
     final query = _searchController.text.toLowerCase();
     setState(() {
-      if (query.isEmpty) {
-        _filteredExercises = _exercises;
-      } else {
-        _filteredExercises = _exercises
-            .where((exercise) =>
-                exercise.name.toLowerCase().contains(query) ||
-                (exercise.muscleGroup?.toLowerCase().contains(query) ?? false))
-            .toList();
+      var filtered = _exercises;
+      
+      // Filter by muscle group
+      if (_selectedMuscleGroup != null) {
+        filtered = filtered.where((exercise) => 
+          exercise.muscleGroup == _selectedMuscleGroup
+        ).toList();
       }
+      
+      // Filter by search query
+      if (query.isNotEmpty) {
+        filtered = filtered.where((exercise) =>
+          exercise.name.toLowerCase().contains(query) ||
+          (exercise.muscleGroup?.toLowerCase().contains(query) ?? false)
+        ).toList();
+      }
+      
+      _filteredExercises = filtered;
     });
+  }
+
+  List<String> _getMuscleGroups() {
+    final groups = _exercises
+        .where((e) => e.muscleGroup != null && e.muscleGroup!.isNotEmpty)
+        .map((e) => e.muscleGroup!)
+        .toSet()
+        .toList()
+      ..sort();
+    return groups;
   }
 
   Future<void> _createNewExercise() async {
@@ -143,6 +163,59 @@ class _ExerciseSelectionScreenState extends State<ExerciseSelectionScreen> {
                 filled: true,
                 fillColor: Theme.of(context).inputDecorationTheme.fillColor,
               ),
+            ),
+          ),
+          
+          // Muscle Group Filter
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: Row(
+              children: [
+                const Icon(Icons.filter_list, size: 20, color: Colors.grey),
+                const SizedBox(width: 8),
+                const Text(
+                  'Muscle Group:',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DropdownButton<String>(
+                    value: _selectedMuscleGroup,
+                    isExpanded: true,
+                    hint: const Text('All'),
+                    underline: Container(),
+                    items: [
+                      const DropdownMenuItem<String>(
+                        value: null,
+                        child: Text('All'),
+                      ),
+                      ..._getMuscleGroups().map((group) => 
+                        DropdownMenuItem<String>(
+                          value: group,
+                          child: Text(group),
+                        ),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      setState(() {
+                        _selectedMuscleGroup = value;
+                        _filterExercises();
+                      });
+                    },
+                  ),
+                ),
+                if (_selectedMuscleGroup != null)
+                  IconButton(
+                    icon: const Icon(Icons.clear, size: 20),
+                    onPressed: () {
+                      setState(() {
+                        _selectedMuscleGroup = null;
+                        _filterExercises();
+                      });
+                    },
+                    tooltip: 'Clear filter',
+                  ),
+              ],
             ),
           ),
 

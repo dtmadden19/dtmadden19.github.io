@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:drift/drift.dart';
 import '../models/exercise.dart' as models;
 import '../models/workout.dart' as models;
@@ -286,5 +287,97 @@ class DatabaseHelper {
     }
     
     return max1RM;
+  }
+
+  // Backup/Restore functionality
+  Future<String> exportDataToJson() async {
+    final exercises = await getAllExercises();
+    final workouts = await getAllWorkouts();
+    final allSets = <models.WorkoutSet>[];
+    
+    // Get all sets for all workouts
+    for (final workout in workouts) {
+      if (workout.id != null) {
+        final sets = await getSetsByWorkout(workout.id!);
+        allSets.addAll(sets);
+      }
+    }
+
+    final exportData = {
+      'version': '1.0',
+      'exported_at': DateTime.now().toIso8601String(),
+      'exercises': exercises.map((e) => e.toMap()).toList(),
+      'workouts': workouts.map((w) => w.toMap()).toList(),
+      'sets': allSets.map((s) => s.toMap()).toList(),
+    };
+
+    return const JsonEncoder.withIndent('  ').convert(exportData);
+  }
+
+  Future<void> importDataFromJson(String jsonString) async {
+    final decoded = jsonDecode(jsonString) as Map<String, dynamic>;
+    
+    // Import exercises
+    if (decoded['exercises'] != null) {
+      final exercisesList = decoded['exercises'] as List<dynamic>;
+      for (final exerciseMap in exercisesList) {
+        final exercise = models.Exercise.fromMap(exerciseMap as Map<String, dynamic>);
+        final companion = ExercisesCompanion(
+          id: exercise.id != null ? Value(exercise.id!) : const Value.absent(),
+          name: Value(exercise.name),
+          notes: exercise.notes != null ? Value(exercise.notes!) : const Value.absent(),
+          muscleGroup: exercise.muscleGroup != null ? Value(exercise.muscleGroup!) : const Value.absent(),
+          createdAt: Value(exercise.createdAt),
+        );
+        await database.into(database.exercises).insert(
+          companion,
+          onConflict: DoUpdate((old) => companion),
+        );
+      }
+    }
+
+    // Import workouts
+    if (decoded['workouts'] != null) {
+      final workoutsList = decoded['workouts'] as List<dynamic>;
+      for (final workoutMap in workoutsList) {
+        final workout = models.Workout.fromMap(workoutMap as Map<String, dynamic>);
+        final companion = WorkoutsCompanion(
+          id: workout.id != null ? Value(workout.id!) : const Value.absent(),
+          name: Value(workout.name),
+          notes: workout.notes != null ? Value(workout.notes!) : const Value.absent(),
+          startTime: Value(workout.startTime),
+          endTime: workout.endTime != null ? Value(workout.endTime!) : const Value.absent(),
+          createdAt: Value(workout.createdAt),
+        );
+        await database.into(database.workouts).insert(
+          companion,
+          onConflict: DoUpdate((old) => companion),
+        );
+      }
+    }
+
+    // Import sets
+    if (decoded['sets'] != null) {
+      final setsList = decoded['sets'] as List<dynamic>;
+      for (final setMap in setsList) {
+        final set = models.WorkoutSet.fromMap(setMap as Map<String, dynamic>);
+        final companion = WorkoutSetsCompanion(
+          id: set.id != null ? Value(set.id!) : const Value.absent(),
+          workoutId: Value(set.workoutId),
+          exerciseId: Value(set.exerciseId),
+          weight: set.weight != null ? Value(set.weight!) : const Value.absent(),
+          reps: set.reps != null ? Value(set.reps!) : const Value.absent(),
+          durationSeconds: set.durationSeconds != null ? Value(set.durationSeconds!) : const Value.absent(),
+          distance: set.distance != null ? Value(set.distance!) : const Value.absent(),
+          notes: set.notes != null ? Value(set.notes!) : const Value.absent(),
+          setNumber: Value(set.setNumber),
+          createdAt: Value(set.createdAt),
+        );
+        await database.into(database.workoutSets).insert(
+          companion,
+          onConflict: DoUpdate((old) => companion),
+        );
+      }
+    }
   }
 }

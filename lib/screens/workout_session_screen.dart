@@ -643,6 +643,8 @@ class _SetRow extends StatefulWidget {
 class _SetRowState extends State<_SetRow> {
   final TextEditingController _weightController = TextEditingController();
   final TextEditingController _repsController = TextEditingController();
+  final FocusNode _weightFocusNode = FocusNode();
+  final FocusNode _repsFocusNode = FocusNode();
   bool _hasChanges = false;
 
   @override
@@ -652,6 +654,21 @@ class _SetRowState extends State<_SetRow> {
     _repsController.text = widget.set.reps?.toString() ?? '';
     _weightController.addListener(_onChanged);
     _repsController.addListener(_onChanged);
+    
+    // Set up focus node transitions
+    _weightFocusNode.addListener(() {
+      if (!_weightFocusNode.hasFocus && _weightController.text.isNotEmpty) {
+        // Auto-save when weight field loses focus
+        _autoSave();
+      }
+    });
+    
+    _repsFocusNode.addListener(() {
+      if (!_repsFocusNode.hasFocus && _repsController.text.isNotEmpty) {
+        // Auto-save when reps field loses focus
+        _autoSave();
+      }
+    });
   }
 
   void _onChanged() {
@@ -700,6 +717,8 @@ class _SetRowState extends State<_SetRow> {
   void dispose() {
     _weightController.dispose();
     _repsController.dispose();
+    _weightFocusNode.dispose();
+    _repsFocusNode.dispose();
     super.dispose();
   }
 
@@ -724,60 +743,163 @@ class _SetRowState extends State<_SetRow> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Colors.blue.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Center(
-                  child: Text(
-                    '${widget.set.setNumber}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.blue,
+          // Mobile-optimized layout: Stack inputs vertically on small screens
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isMobile = constraints.maxWidth < 600;
+              
+              if (isMobile) {
+                // Mobile layout: vertical stack
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: Colors.blue.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Center(
+                            child: Text(
+                              '${widget.set.setNumber}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.blue,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextField(
+                            controller: _weightController,
+                            focusNode: _weightFocusNode,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            textInputAction: TextInputAction.next,
+                            decoration: const InputDecoration(
+                              labelText: 'Weight (lbs)',
+                              isDense: true,
+                              border: OutlineInputBorder(),
+                              contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                            ),
+                            onSubmitted: (_) {
+                              _weightFocusNode.unfocus();
+                              _repsFocusNode.requestFocus();
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          icon: Icon(
+                            _hasChanges ? Icons.save : Icons.check_circle,
+                            color: _hasChanges ? Colors.orange : Colors.green,
+                          ),
+                          onPressed: _hasChanges ? _save : null,
+                          tooltip: 'Save',
+                        ),
+                      ],
                     ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  controller: _weightController,
-                  keyboardType: TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Weight (lbs)',
-                    isDense: true,
-                    border: OutlineInputBorder(),
-                    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  controller: _repsController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Reps',
-                    isDense: true,
-                    border: OutlineInputBorder(),
-                    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              IconButton(
-                icon: Icon(
-                  _hasChanges ? Icons.save : Icons.check_circle,
-                  color: _hasChanges ? Colors.orange : Colors.green,
-                ),
-                onPressed: _hasChanges ? _save : null,
-              ),
-            ],
+                    const SizedBox(height: 12),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 52),
+                      child: TextField(
+                        controller: _repsController,
+                        focusNode: _repsFocusNode,
+                        keyboardType: TextInputType.number,
+                        textInputAction: TextInputAction.done,
+                        decoration: const InputDecoration(
+                          labelText: 'Reps',
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                          contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                        ),
+                        onSubmitted: (_) {
+                          _repsFocusNode.unfocus();
+                          if (_hasChanges) {
+                            _save();
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              } else {
+                // Desktop layout: horizontal row
+                return Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: Colors.blue.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Center(
+                        child: Text(
+                          '${widget.set.setNumber}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.blue,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: _weightController,
+                        focusNode: _weightFocusNode,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(
+                          labelText: 'Weight (lbs)',
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        ),
+                        onSubmitted: (_) {
+                          _weightFocusNode.unfocus();
+                          _repsFocusNode.requestFocus();
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: _repsController,
+                        focusNode: _repsFocusNode,
+                        keyboardType: TextInputType.number,
+                        textInputAction: TextInputAction.done,
+                        decoration: const InputDecoration(
+                          labelText: 'Reps',
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        ),
+                        onSubmitted: (_) {
+                          _repsFocusNode.unfocus();
+                          if (_hasChanges) {
+                            _save();
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    IconButton(
+                      icon: Icon(
+                        _hasChanges ? Icons.save : Icons.check_circle,
+                        color: _hasChanges ? Colors.orange : Colors.green,
+                      ),
+                      onPressed: _hasChanges ? _save : null,
+                      tooltip: 'Save',
+                    ),
+                  ],
+                );
+              }
+            },
           ),
           if (display1RM != null)
             Padding(
